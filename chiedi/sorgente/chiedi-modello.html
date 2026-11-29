@@ -1,0 +1,194 @@
+<title>Chiedi alla guida</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* Stessa identità della guida di carta e del sito: Fraunces, Figtree, blu notte su carta. */
+:root{
+  --paper:#fffdf9; --card:#fff; --sand:#f2ebde; --ink:#1d2a44; --muted:#5f6472; --line:#ddd3c0;
+  --red:#b8402f; --teal:#2f7272; --teal-tint:#e6f0ee; --mustard:#c08a25; --mustard-tint:#f7eedb;
+  --f-display:"Fraunces",Georgia,serif; --f-body:"Figtree",system-ui,-apple-system,sans-serif;
+  color-scheme: light;
+}
+:root:not([data-theme="light"]), :root[data-theme="dark"]{ color-scheme: light }
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:16px/1.55 var(--f-body);margin:0}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2.5px solid var(--red);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+
+.wrap{max-width:680px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 40px}
+
+header{background:var(--ink);color:var(--paper);padding:20px 0 18px;margin-bottom:20px}
+header .wrap{padding-bottom:0}
+header small{display:block;font:600 11px/1.2 var(--f-body);letter-spacing:.17em;text-transform:uppercase;opacity:.72;margin-bottom:6px}
+header h1{font:800 28px/1.05 var(--f-display);margin:0;letter-spacing:-.01em}
+header p{margin:8px 0 0;font-size:14px;opacity:.82;max-width:52ch}
+
+.campo{display:grid;gap:10px;margin-bottom:14px}
+textarea{width:100%;min-height:76px;resize:vertical;border:1.5px solid var(--line);border-radius:12px;
+  padding:13px 14px;background:var(--card)}
+textarea:focus{border-color:var(--ink);outline:none}
+.invia{border:0;background:var(--red);color:#fff;border-radius:10px;padding:13px;font-size:16px;font-weight:700;cursor:pointer}
+.invia:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+
+.spunti{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:22px}
+.spunti button{border:1.5px solid var(--line);background:transparent;border-radius:999px;
+  padding:7px 13px;font-size:13.5px;font-weight:600;cursor:pointer;text-align:left}
+.spunti button:hover{border-color:var(--teal);color:var(--teal)}
+
+.risposta{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.risposta .domanda{font:800 17px/1.3 var(--f-display);margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.risposta .testo{white-space:pre-wrap;font-size:15.5px}
+.risposta .testo b{font-weight:700}
+.pensa{color:var(--muted);font-style:italic}
+
+.avviso{background:var(--mustard-tint);border-radius:10px;padding:13px 15px;font-size:14px;margin-bottom:16px}
+.avviso b{color:#8a5f12}
+.nota{background:var(--teal-tint);border-radius:10px;padding:13px 15px;font-size:13.5px;color:var(--ink)}
+
+footer{color:var(--muted);font-size:12.5px;text-align:center;padding:26px 16px 0;border-top:1px solid var(--line);margin-top:26px}
+footer a{color:var(--teal)}
+
+@media (max-width:520px){ header h1{font-size:24px} }
+</style>
+
+<header>
+  <div class="wrap">
+    <small>Skopje · 4-7 dicembre 2026</small>
+    <h1>Chiedi alla guida</h1>
+    <p>Risponde leggendo la nostra guida: le 95 pagine che abbiamo scritto, non il resto di internet.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="campo">
+    <label for="q" class="sr-only" style="position:absolute;left:-9999px">La tua domanda</label>
+    <textarea id="q" placeholder="Per esempio: domenica piove, cosa facciamo al posto di Matka?" maxlength="500"></textarea>
+    <button class="invia" id="invia">Chiedi</button>
+  </div>
+
+  <div class="spunti" id="spunti"></div>
+
+  <div id="risposte"></div>
+
+  <div class="nota" id="benvenuto">
+    <b>Cosa sa e cosa non sa.</b> Conosce tutta la guida: itinerario, orari, prezzi, trasporti, piatti, storia della città.
+    Non sa cosa succede oggi a Skopje, non legge internet e non conosce le vostre spese. Dove la guida dice
+    «da verificare», ve lo ripete invece di inventare.
+  </div>
+
+  <footer>
+    La guida completa: <a href="https://felicevitulano.github.io/skopje-2026/guida/">felicevitulano.github.io/skopje-2026</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const GUIDA = __GUIDA__;
+
+const SPUNTI = [
+  "Domenica piove: cosa facciamo al posto di Matka?",
+  "Cosa è aperto lunedì?",
+  "Quanto spendiamo in tutto, in sei?",
+  "Dove mangiamo sabato sera e cosa ordiniamo?",
+  "Come arriviamo dall'aeroporto venerdì sera?",
+  "Perché non ci sono i mercatini di Natale?",
+  "Cosa compro al bazar e cosa non posso portare in cabina?",
+  "Raccontami il terremoto del 1963"
+];
+
+const ISTRUZIONI = `Sei la guida di viaggio di Skopje scritta per questo gruppo. Rispondi SOLO usando il testo della guida qui sotto.
+
+Regole:
+- Rispondi in italiano, in modo diretto e concreto. Niente preamboli, niente "certamente".
+- Due o tre frasi se la domanda è semplice; più lungo solo se serve davvero.
+- Cita sempre il capitolo da cui viene la risposta, alla fine, così: (Guida pratica).
+- Riporta i numeri esatti della guida: orari, prezzi in denari e in euro, minuti a piedi.
+- Se la guida segnala che una cosa è "da verificare", dillo invece di darla per certa.
+- Se la risposta non c'è nella guida, dillo in una riga e non inventare.
+- Il gruppo è di sei adulti. Il viaggio è dal 4 al 7 dicembre 2026, base in zona Piazza Macedonia.
+- Non usare formattazione Markdown: niente asterischi, niente cancelletti. Testo semplice.
+
+LA GUIDA:
+`;
+
+const $ = s => document.querySelector(s);
+const el = (t,c,x) => { const e=document.createElement(t); if(c)e.className=c; if(x!=null)e.textContent=x; return e; };
+
+const testoGuida = GUIDA.map(c => `\n\n===== ${c.parte ? c.parte + " · " : ""}${c.titolo} =====\n${c.testo}`).join("");
+let conversazione = [];          // memoria del filo: la guida viaggia solo nel primo messaggio
+let sample = null, occupato = false;
+
+function spunti(){
+  const box = $("#spunti");
+  for (const s of SPUNTI){
+    const b = el("button", null, s);
+    b.onclick = () => { $("#q").value = s; chiedi(); };
+    box.append(b);
+  }
+}
+
+function blocco(domanda){
+  const d = el("div","risposta");
+  d.append(el("p","domanda",domanda));
+  const t = el("div","testo");
+  t.append(el("span","pensa","Sto leggendo la guida…"));
+  d.append(t);
+  $("#risposte").prepend(d);
+  return t;
+}
+
+async function chiedi(){
+  const domanda = $("#q").value.trim();
+  if (!domanda || occupato) return;
+  $("#benvenuto").hidden = true;
+  occupato = true; $("#invia").disabled = true; $("#invia").textContent = "Sto leggendo…";
+  const uscita = blocco(domanda);
+  $("#q").value = "";
+
+  // La guida sta solo nel primo messaggio: le domande successive non la rimandano.
+  const messaggi = conversazione.length
+    ? [...conversazione, { role:"user", content: domanda }]
+    : [{ role:"user", content: ISTRUZIONI + testoGuida + `\n\nDOMANDA: ${domanda}` }];
+
+  try {
+    const r = await sample(messaggi, {
+      cache: false,
+      onText: ({text}) => { uscita.textContent = text; }
+    });
+    uscita.textContent = r.text;
+    conversazione = [...messaggi, { role:"assistant", content: r.text }];
+    if (conversazione.length > 9) conversazione = conversazione.slice(0,1).concat(conversazione.slice(-6));
+  } catch (e) {
+    const codice = e && e.code;
+    uscita.textContent =
+      codice === "rate_limited" ? "Troppe domande di fila: aspetta un minuto e riprova."
+      : codice === "not_granted" ? "Non hai dato il permesso di interrogare Claude da questa pagina."
+      : "Non sono riuscito a rispondere. Riprova fra poco." + (e && e.message ? " (" + e.message + ")" : "");
+  } finally {
+    occupato = false; $("#invia").disabled = false; $("#invia").textContent = "Chiedi";
+  }
+}
+
+async function avvia(){
+  spunti();
+  $("#invia").onclick = chiedi;
+  $("#q").addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") chiedi();
+  });
+
+  sample = await claude.use("sample");
+  if (!sample){
+    $("#invia").disabled = true;
+    const a = el("div","avviso");
+    a.append(el("b",null,"Qui non posso rispondere. "));
+    a.append(document.createTextNode(
+      "Questa pagina interroga Claude e serve una sessione Claude attiva. Apri il link dal tuo account. " +
+      "La guida resta leggibile per intero sul sito."));
+    $("#risposte").before(a);
+  }
+}
+avvia();
+</script>
