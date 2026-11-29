@@ -33,6 +33,11 @@ textarea:focus{border-color:var(--ink);outline:none}
 .invia{border:0;background:var(--red);color:#fff;border-radius:10px;padding:13px;font-size:16px;font-weight:700;cursor:pointer}
 .invia:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
 
+.online{display:flex;align-items:center;gap:9px;background:var(--teal-tint);border-radius:10px;
+  padding:11px 14px;margin-bottom:16px;font-size:14px;cursor:pointer}
+.online input{width:18px;height:18px;accent-color:var(--teal);flex:none}
+.online b{color:var(--muted);font-weight:600}
+
 .spunti{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:22px}
 .spunti button{border:1.5px solid var(--line);background:transparent;border-radius:999px;
   padding:7px 13px;font-size:13.5px;font-weight:600;cursor:pointer;text-align:left}
@@ -68,6 +73,10 @@ footer a{color:var(--teal)}
     <textarea id="q" placeholder="Per esempio: domenica piove, cosa facciamo al posto di Matka?" maxlength="500"></textarea>
     <button class="invia" id="invia">Chiedi</button>
   </div>
+
+  <label class="online" id="riga-online" hidden>
+    <input type="checkbox" id="online"> <span>Cerca anche online quando serve <b id="online-stato"></b></span>
+  </label>
 
   <div class="spunti" id="spunti"></div>
 
@@ -114,6 +123,30 @@ Regole:
 LA GUIDA:
 `;
 
+let mcp = null;
+
+// Strumento messo a disposizione di Claude: apre una pagina e ne restituisce il testo.
+// Passa dal browser dell'app Claude, quindi funziona solo da computer, nell'app.
+async function leggiPagina({ url }){
+  if (!mcp) throw new Error("browser non disponibile");
+  if (!/^https:\/\//.test(url)) throw new Error("solo indirizzi https");
+  await mcp.callTool("host:claude_browser", "navigate", { url });
+  const r = await mcp.callTool("host:claude_browser", "get_page_text", { max_chars: 6000 });
+  const t = r && r.payload;
+  return typeof t === "string" ? t.slice(0, 6000) : JSON.stringify(t).slice(0, 6000);
+}
+
+const STRUMENTI = [{
+  name: "leggi_pagina",
+  description: "Apre una pagina web e ne restituisce il testo. Usalo SOLO per cose che la guida non può " +
+    "sapere perché cambiano di giorno in giorno: meteo di oggi, stato di un volo, un orario che la guida " +
+    "segnala come da verificare. Per tutto il resto usa la guida. Indica sempre, nella risposta, che quel " +
+    "dato viene dal web e non dalla guida.",
+  inputSchema: { type:"object", properties:{ url:{ type:"string", description:"indirizzo https della pagina" } },
+    required:["url"] },
+  execute: leggiPagina
+}];
+
 const $ = s => document.querySelector(s);
 const el = (t,c,x) => { const e=document.createElement(t); if(c)e.className=c; if(x!=null)e.textContent=x; return e; };
 
@@ -154,10 +187,9 @@ async function chiedi(){
     : [{ role:"user", content: ISTRUZIONI + testoGuida + `\n\nDOMANDA: ${domanda}` }];
 
   try {
-    const r = await sample(messaggi, {
-      cache: false,
-      onText: ({text}) => { uscita.textContent = text; }
-    });
+    const opzioni = { cache:false, onText: ({text}) => { uscita.textContent = text; } };
+    if (mcp && $("#online").checked) opzioni.tools = STRUMENTI;
+    const r = await sample(messaggi, opzioni);
     uscita.textContent = r.text;
     conversazione = [...messaggi, { role:"assistant", content: r.text }];
     if (conversazione.length > 9) conversazione = conversazione.slice(0,1).concat(conversazione.slice(-6));
@@ -178,6 +210,13 @@ async function avvia(){
   $("#q").addEventListener("keydown", e => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") chiedi();
   });
+
+  mcp = await claude.use("mcp");
+  const riga = $("#riga-online");
+  if (mcp){
+    riga.hidden = false;
+    $("#online-stato").textContent = "— solo dall'app Claude su computer";
+  }
 
   sample = await claude.use("sample");
   if (!sample){
